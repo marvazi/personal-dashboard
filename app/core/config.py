@@ -11,7 +11,9 @@ class Settings(BaseSettings):
         env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
     )
     app_name: str = "Personal Dashboard"
-    database_url: str = "postgresql+psycopg://dashboard:dashboard_local@127.0.0.1:55439/dashboard"
+    database_url: str = (
+        "postgresql+psycopg://dashboard:dashboard_local@127.0.0.1:55439/dashboard"
+    )
 
 
 @lru_cache

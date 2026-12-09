@@ -1,0 +1,37 @@
+{
+  "description": "Реальный снимок метаданных BBC, не демонстрация свежести и не fallback для приложения.",
+  "captured_at": "2026-12-09T18:03:09.726939+00:00",
+  "articles": [
+    {
+      "title": "A resurgence for the soap that grows on trees",
+      "url": "https://www.bbc.co.uk/news/articles/cmx29j2918xro",
+      "source": "BBC News",
+      "published_at": "2026-12-09 00:00:08+00:00",
+      "categories": [
+        "business",
+        "science",
+        "technology"
+      ]
+    },
+    {
+      "title": "Businesses told to patch systems over vulnerability in Microsoft software",
+      "url": "https://www.bbc.co.uk/news/articles/c6j9mpxz8e7go",
+      "source": "BBC News",
+      "published_at": "2026-12-09 17:45:07+00:00",
+      "categories": [
+        "business",
+        "technology"
+      ]
+    },
+    {
+      "title": "NI numbers stolen in Hargreaves Lansdown cyber attack",
+      "url": "https://www.bbc.co.uk/news/articles/c6vg2zw3z7wqo",
+      "source": "BBC News",
+      "published_at": "2026-12-09 16:59:42+00:00",
+      "categories": [
+        "business",
+        "technology"
+      ]
+    }
+  ]
+}

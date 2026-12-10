@@ -1,6 +1,5 @@
 from datetime import date
-from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator
 from app.core.catalog import CATEGORIES, today
 
 
@@ -12,6 +11,8 @@ class ProfileInput(BaseModel):
     @field_validator("name")
     @classmethod
     def clean_name(cls, value):
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise ValueError("Имя не должно содержать управляющие символы")
         if not value.strip():
             raise ValueError("Укажите имя")
         return value.strip()
@@ -39,6 +40,8 @@ class HabitInput(BaseModel):
     @field_validator("title")
     @classmethod
     def clean_title(cls, value):
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise ValueError("Название не должно содержать управляющие символы")
         if not value.strip():
             raise ValueError("Введите название привычки")
         return value.strip()
@@ -46,8 +49,8 @@ class HabitInput(BaseModel):
 
 class CompletionInput(BaseModel):
     day: date
-    completed: bool
+    completed: StrictBool
 
 
 class FeedbackInput(BaseModel):
-    value: Literal[-1, 0, 1]
+    value: int = Field(strict=True, ge=-1, le=1)

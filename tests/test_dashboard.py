@@ -235,3 +235,129 @@ def test_rss_parser_rejects_bad_links_and_entities():
         parse_feed(b"<!DOCTYPE rss><rss/>", "technology")
     with pytest.raises(ValueError):
         parse_feed(b"<rss><channel/></rss>", "technology")
+
+
+def test_control_characters_and_habit_limit(client):
+    c, _ = client
+    assert (
+        c.put("/api/profile", json=profile_payload(name="Name\x00")).status_code == 422
+    )
+    for title in [" ", "x" * 101, "Read\x00book"]:
+        assert c.post("/api/habits", json={"title": title}).status_code == 422
+    for i in range(30):
+        assert c.post("/api/habits", json={"title": f"Habit {i}"}).status_code == 201
+    assert c.post("/api/habits", json={"title": "Over limit"}).status_code == 400
+
+
+def test_invalid_reaction_types_and_completion_bool(client):
+    c, factory = client
+    seed_articles(factory)
+    article_id = c.get("/api/news").json()["articles"][0]["id"]
+    for value in [True, False, "1", 1.0, 2, -2, None]:
+        assert (
+            c.put(f"/api/news/{article_id}/feedback", json={"value": value}).status_code
+            == 422
+        )
+    habit_id = c.post("/api/habits", json={"title": "Read"}).json()["id"]
+    for value in [1, "false", None]:
+        assert (
+            c.put(
+                f"/api/habits/{habit_id}/completion",
+                json={"day": "2026-12-10", "completed": value},
+            ).status_code
+            == 422
+        )
+
+
+def test_leap_day_month_history_and_delete_marked_habit(client):
+    c, factory = client
+    habit_id = c.post("/api/habits", json={"title": "Read"}).json()["id"]
+    endpoint = f"/api/habits/{habit_id}/completion"
+    assert (
+        c.put(endpoint, json={"day": "2024-02-29", "completed": True}).status_code
+        == 200
+    )
+    assert c.get("/api/habits?day=2024-02-01").json()["history"] == {"2024-02-29": 1}
+    assert c.get("/api/habits?day=2024-03-01").json()["history"] == {}
+    assert c.get("/api/habits?day=2025-02-29").status_code == 422
+    assert c.delete(f"/api/habits/{habit_id}").status_code == 200
+    with factory() as session:
+        assert session.scalars(select(Completion)).all() == []
+
+
+def test_empty_and_duplicate_interests(client):
+    c, _ = client
+    response = c.put(
+        "/api/profile", json=profile_payload(interests=["science", "science"])
+    )
+    assert response.json()["interests"] == ["science"]
+    assert (
+        c.put("/api/profile", json=profile_payload(interests=[])).json()["interests"]
+        == []
+    )
+    assert all(w["total"] == 0 for w in c.get("/api/news").json()["weights"].values())
+
+
+def test_partial_feed_failure_then_recovery(client, monkeypatch):
+    c, _ = client
+
+    def fetch(category):
+        if category != "science":
+            return category, [], "Unavailable"
+        return (
+            category,
+            [
+                {
+                    "title": "Fixture",
+                    "url": "https://example.test/a",
+                    "source": "Fixture",
+                    "categories": [category],
+                    "published_at": None,
+                    "fetched_at": datetime.now(timezone.utc),
+                }
+            ],
+            None,
+        )
+
+    monkeypatch.setattr("app.services.news.fetch_feed", fetch)
+    data = c.post("/api/news/refresh").json()
+    assert len(data["articles"]) == 1
+    assert sum(bool(s["error"]) for s in data["sources"]) == 5
+    monkeypatch.setattr(
+        "app.services.news.fetch_feed",
+        lambda category: (category, fetch("science")[1], None),
+    )
+    recovered = c.post("/api/news/refresh").json()
+    assert all(s["error"] is None and s["last_success"] for s in recovered["sources"])
+
+
+def test_bad_rss_item_does_not_discard_valid_items():
+    xml = b"""<rss><channel>
+    <item><title>Broken URL</title><link>https://[broken</link></item>
+    <item><title>Bad port</title><link>https://example.test:wrong/a</link></item>
+    <item><title>Credentials</title><link>https://name:pass@example.test/a</link></item>
+    <item><title>Valid fixture</title><link>https://example.test/good</link><pubDate>bad date</pubDate></item>
+    </channel></rss>"""
+    result = parse_feed(xml, "science")
+    assert len(result) == 1
+    assert result[0]["title"] == "Valid fixture"
+    assert result[0]["published_at"] is None
+
+
+def test_docker_database_components_preserve_special_password():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        database_url="",
+        postgres_host="db",
+        postgres_port=5432,
+        postgres_password="test@:/%word",
+    )
+    assert settings.sqlalchemy_url.host == "db"
+    assert settings.sqlalchemy_url.port == 5432
+    assert settings.sqlalchemy_url.password == "test@:/%word"
+    override = Settings(
+        _env_file=None, database_url="postgresql+psycopg://user:pass@custom:5433/test"
+    )
+    assert override.sqlalchemy_url.host == "custom"

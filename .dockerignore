@@ -1,0 +1,13 @@
+*
+!requirements.lock
+!pyproject.toml
+!alembic.ini
+!app/
+!app/**
+!alembic/
+!alembic/**
+!tests/
+!tests/**
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/

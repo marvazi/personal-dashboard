@@ -1158,3 +1158,9 @@ html {
     font-size: 11px;
   }
 }
+
+/* Six-week months must remain inside their card at every breakpoint. */
+.calendar-card {
+  height: auto;
+  min-height: 365px;
+}

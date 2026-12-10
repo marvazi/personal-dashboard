@@ -10,7 +10,7 @@ target_metadata = Base.metadata
 
 def run_migrations_offline():
     context.configure(
-        url=get_settings().database_url,
+        url=get_settings().sqlalchemy_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -20,7 +20,7 @@ def run_migrations_offline():
 
 
 def run_migrations_online():
-    engine = create_engine(get_settings().database_url, poolclass=pool.NullPool)
+    engine = create_engine(get_settings().sqlalchemy_url, poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():

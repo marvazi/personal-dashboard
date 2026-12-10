@@ -3,6 +3,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse, urlunparse
 from xml.etree import ElementTree
 import httpx
+import re
 
 FEEDS = {
     "technology": "https://feeds.bbci.co.uk/news/technology/rss.xml",
@@ -24,9 +25,16 @@ def parse_feed(content, category):
     root = ElementTree.fromstring(content)
     items = []
     for entry in root.findall("./channel/item")[:30]:
-        title = (entry.findtext("title") or "").strip()
+        title = re.sub(r"[\x00-\x1f\x7f]", " ", entry.findtext("title") or "").strip()
         url = (entry.findtext("link") or "").strip()
-        parsed = urlparse(url)
+        try:
+            parsed = urlparse(url)
+            # Validate malformed brackets, ports and credentials per item, not per feed.
+            _ = parsed.port
+            if parsed.username is not None or parsed.password is not None:
+                continue
+        except ValueError:
+            continue
         if (
             not title
             or parsed.scheme not in {"http", "https"}

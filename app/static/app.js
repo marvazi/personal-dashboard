@@ -48,7 +48,12 @@ async function api(path, method = "GET", data) {
       "Нет ответа от сервера. Проверьте запуск приложения и повторите действие.",
     );
   }
-  const body = await response.json();
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("Сервер вернул некорректный ответ. Попробуйте ещё раз.");
+  }
   if (!response.ok) {
     const detail = Array.isArray(body.detail)
       ? body.detail.map((e) => e.msg.replace("Value error, ", "")).join("; ")
@@ -247,13 +252,23 @@ async function loadNews(refresh = false) {
   const request = ++newsRequest;
   if (refresh)
     $("news-status").textContent = "Получаем свежие статьи из шести RSS-лент…";
-  const data = await api(
-    "/news" + (refresh ? "/refresh" : ""),
-    refresh ? "POST" : "GET",
-  );
-  if (request !== newsRequest) return;
-  state.news = data;
-  renderNews();
+  try {
+    const data = await api(
+      "/news" + (refresh ? "/refresh" : ""),
+      refresh ? "POST" : "GET",
+    );
+    if (request !== newsRequest) return;
+    state.news = data;
+    renderNews();
+  } catch (error) {
+    if (request !== newsRequest) return;
+    renderNews();
+    $("news-status").className = "news-status warning";
+    $("news-status").textContent = state.news?.articles.length
+      ? "Обновление не удалось. На экране остаются ранее загруженные статьи."
+      : "Не удалось загрузить новости. Нажмите «Обновить», чтобы попробовать снова.";
+    throw error;
+  }
 }
 $("profile-open").onclick = openProfile;
 $("welcome-profile").onclick = openProfile;
@@ -289,14 +304,17 @@ $("calendar").onclick = (event) => {
   if (button) action(null, () => loadDay(button.dataset.day));
 };
 function shiftMonth(delta) {
+  if (!state.day) return;
   const d = dateOf(state.day);
-  const year = d.getFullYear();
-  if ((year <= 1900 && delta < 0) || (year >= 2100 && delta > 0)) return;
-  action(null, () => loadDay(isoDate(new Date(year, d.getMonth() + delta, 1))));
+  const target = new Date(d.getFullYear(), d.getMonth() + delta, 1);
+  if (target.getFullYear() < 1900 || target.getFullYear() > 2100) return;
+  action(null, () => loadDay(isoDate(target)));
 }
 $("prev-month").onclick = () => shiftMonth(-1);
 $("next-month").onclick = () => shiftMonth(1);
-$("go-today").onclick = () => action(null, () => loadDay(state.profile.today));
+$("go-today").onclick = () => {
+  if (state.profile) action(null, () => loadDay(state.profile.today));
+};
 $("habit-form").onsubmit = (event) => {
   event.preventDefault();
   action(event.submitter, async () => {

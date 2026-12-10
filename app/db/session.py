@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 
 engine = create_engine(
-    get_settings().database_url,
+    get_settings().sqlalchemy_url,
     pool_pre_ping=True,
     connect_args={"connect_timeout": 3},
 )
